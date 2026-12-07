@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Desk scan viewer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain, technical, an engineer's inspection sheet.
+   IDEA: a survey scan handed over with its error report.
+   PICTURE: the fused 3D mesh itself, large, with both camera paths drawn through it.
+   COLOUR and TYPE: deep green field, lime-white for truth, coral for our estimate; Inter Tight 700 + Inter.
+   LAYOUT: finding as title, viewer filling the first screen, controls under it, ruled figures, then notes. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1412);--ink:light-dark(#14161a,#e8efe9);--mute:light-dark(#5b625f,#9aa7a1);--rule:light-dark(#dfe5e2,#25302c);
+--field:#00463c;--fieldInk:#f2f7f3;--lime:#e6f5c8;--coral:#ff6f59}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.hero{background:var(--field);color:var(--fieldInk);padding-bottom:24px}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:700 clamp(30px,4.2vw,48px)/1.05 "Inter Tight",Inter,sans-serif;margin:0 0 10px;text-wrap:balance;max-width:24ch}
+.lede{margin:0 0 22px;max-width:62ch;color:#cfe0d8}
+.stage{position:relative;height:min(68vh,640px);min-height:340px;border-radius:14px;overflow:hidden;background:#06221d;box-shadow:inset 0 0 0 1px #0f5c50}
+.stage canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block;touch-action:none}
+.status{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#cfe0d8;font-size:15px;padding:16px}
+.hint{position:absolute;left:14px;bottom:12px;font-size:13px;color:#cfe0d8;background:#06221dcc;padding:6px 10px;border-radius:8px}
+.legend{position:absolute;right:14px;top:12px;font-size:13px;background:#06221dcc;padding:8px 12px;border-radius:8px;display:grid;gap:4px}
+.legend span{display:flex;align-items:center;gap:8px}.legend i{width:22px;height:3px;border-radius:2px;display:inline-block}
+.controls{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+button{font:500 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #2f7a6d;background:transparent;color:var(--fieldInk);cursor:pointer}
+button[aria-pressed=true]{background:var(--lime);color:#0b2e27;border-color:var(--lime)}
+button:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.fig{padding:18px 16px 16px 0}.fig+.fig{padding-left:16px;border-left:1px solid var(--rule)}
+.fig b{display:block;font:700 clamp(24px,3vw,34px)/1.1 "Inter Tight",Inter,sans-serif;white-space:nowrap}
+.fig small{color:var(--mute);font-size:13px}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,4vw,56px);margin-top:28px}
+h2{font:700 22px/1.2 "Inter Tight",Inter,sans-serif;margin:0 0 8px}
+p{margin:0 0 12px;max-width:64ch}.note{color:var(--mute);font-size:14px}
+@media(max-width:600px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}.fig:nth-child(3){border-left:0;padding-left:0}.fig:nth-child(n+3){border-top:1px solid var(--rule)}.cols{grid-template-columns:minmax(0,1fr)}.hint{display:none}.stage{height:58vh}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<section class="band hero"><div class="wrap">
+  <h1>A desk rebuilt in 3D from 573 depth frames</h1>
+  <p class="lede">A handheld depth camera was swept over an office desk for 20 seconds. Our code worked out where the camera was in every frame and fused all the depth images into one coloured surface. No machine learning was used. The coral line is where we think the camera went; the pale line is where it really went.</p>
+  <div class="stage" id="stage">
+    <div class="status" id="status">Loading the 3D scan…</div>
+    <div class="legend" aria-hidden="true"><span><i style="background:var(--coral)"></i>Our camera path</span><span><i style="background:var(--lime)"></i>True camera path</span></div>
+    <div class="hint">Drag to rotate · scroll or pinch to zoom · right-drag or two fingers to move</div>
+  </div>
+  <div class="controls" role="group" aria-label="Viewer options">
+    <button id="bColour" aria-pressed="true">Colour</button>
+    <button id="bShape" aria-pressed="false">Shape only</button>
+    <button id="bPaths" aria-pressed="true">Camera paths</button>
+    <button id="bReset">Reset view</button>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <div class="figs">
+    <div class="fig"><b id="fAte">6.09 cm</b><small>average camera-path error (ATE RMSE)</small></div>
+    <div class="fig"><b>1.6–3.7 cm</b><small>published systems on the same recording</small></div>
+    <div class="fig"><b id="fFrames">573</b><small>depth frames fused, none lost</small></div>
+    <div class="fig"><b id="fTris">177,563</b><small>triangles in the surface</small></div>
+  </div>
+  <div class="cols">
+    <div>
+      <h2>How it was made</h2>
+      <p>Each depth image becomes a point cloud. Each new cloud is aligned to the surface built so far with point-to-plane ICP, coarse to fine, which gives the camera's position. The depth is then averaged into a grid of 2 cm cells that store the distance to the nearest surface, and the surface is cut out where that distance is zero (marching cubes).</p>
+      <p class="note">Recording: TUM RGB-D benchmark, sequence freiburg1_desk (Sturm et al., IROS 2012, CC BY 4.0). Method after KinectFusion (Newcombe et al., ISMAR 2011) and Curless &amp; Levoy (SIGGRAPH 1996).</p>
+    </div>
+    <div>
+      <h2>What to look for</h2>
+      <p>The two paths agree closely except around the fastest turn of the camera, where ours is off by about 14 cm on average over that stretch and then partly recovers when the camera returns to parts of the desk it has already seen. Published systems also correct this drift explicitly (loop closure); ours does not, which is the main reason for the gap.</p>
+      <p class="note">The paths are aligned with the same rigid transform used to compute the error. Holes in the surface are places the camera never saw.</p>
+    </div>
+  </div>
+</div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+  const stage = document.getElementById('stage'), status = document.getElementById('status');
+  const say = t => { status.textContent = t; status.style.display = t ? 'grid' : 'none'; };
+  const nf = n => n.toLocaleString('en-US');
+  if (!window.THREE || !THREE.OrbitControls) { say('The 3D library could not load. Check the connection and reload.'); }
+  else start().catch(e => say('The scan could not be shown: ' + String(e.message || e)));
+
+  function loadMesh() {          // the mesh ships as base64 inside mesh.js (binary layout: see scripts/export_viewer.py)
+    return new Promise((ok, fail) => {
+      const tag = document.createElement('script'); tag.src = 'mesh.js';
+      tag.onload = () => { const s = atob(window.MESH_B64), a = new Uint8Array(s.length);
+        for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); window.MESH_B64 = null; ok(a.buffer); };
+      tag.onerror = () => fail(new Error('mesh.js did not load'));
+      document.body.appendChild(tag);
+    });
+  }
+
+  async function start() {
+    const [buf, paths] = await Promise.all([loadMesh(), fetch('paths.json').then(r => r.json())]);
+    const head = new Uint32Array(buf, 0, 2), nv = head[0], nfc = head[1], box = new Float32Array(buf, 8, 6);
+    let off = 32; const q = new Uint16Array(buf, off, nv * 3); off += nv * 6;
+    const col = new Uint8Array(buf, off, nv * 3); off += nv * 3; off += (4 - off % 4) % 4;
+    const idx = new Uint32Array(buf, off, nfc * 3);
+    const pos = new Float32Array(nv * 3);
+    for (let i = 0; i < nv * 3; i++) { const k = i % 3; pos[i] = box[k] + q[i] / 65535 * (box[3 + k] - box[k]); }
+    document.getElementById('fAte').textContent = paths.ate_rmse_cm.toFixed(2) + ' cm';
+    document.getElementById('fFrames').textContent = nf(paths.frames);
+    document.getElementById('fTris').textContent = nf(paths.faces);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    stage.prepend(renderer.domElement);
+    const scene = new THREE.Scene(); scene.background = new THREE.Color('#06221d');
+    const camera = new THREE.PerspectiveCamera(50, 1, 0.01, 100);
+    const world = new THREE.Group(); world.rotation.x = Math.PI; scene.add(world);   // camera frame: y down, z forward
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3, true));
+    geo.setIndex(new THREE.BufferAttribute(idx, 1));
+    geo.computeVertexNormals();
+    const matColour = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    const matShape = new THREE.MeshStandardMaterial({ color: 0xd9e4de, roughness: 0.85, metalness: 0, side: THREE.DoubleSide });
+    const mesh = new THREE.Mesh(geo, matColour); world.add(mesh);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x2a3a35, 0.75));
+    const sun = new THREE.DirectionalLight(0xffffff, 0.8); sun.position.set(1, 2, 1.5); scene.add(sun);
+
+    const line = (pts, color) => { const g = new THREE.BufferGeometry().setFromPoints(pts.map(p => new THREE.Vector3(p[0], p[1], p[2])));
+      return new THREE.Line(g, new THREE.LineBasicMaterial({ color })); };
+    const pathGroup = new THREE.Group(); pathGroup.add(line(paths.truth, 0xe6f5c8), line(paths.estimate, 0xff6f59)); world.add(pathGroup);
+
+    geo.computeBoundingSphere();
+    const c = geo.boundingSphere.center.clone().applyMatrix4(new THREE.Matrix4().makeRotationX(Math.PI)), r = geo.boundingSphere.radius;
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    const home = () => { camera.position.set(c.x + r * 0.9, c.y + r * 0.9, c.z + r * 1.3); controls.target.copy(c); camera.near = r / 200; camera.far = r * 20; camera.updateProjectionMatrix(); controls.update(); };
+    home();
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    controls.autoRotate = !still; controls.autoRotateSpeed = 0.6; controls.enableDamping = true;
+    controls.addEventListener('start', () => { controls.autoRotate = false; });
+
+    const size = () => { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
+    const ro = new ResizeObserver(size); ro.observe(stage); size();
+    renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+    say('');
+
+    const bC = document.getElementById('bColour'), bS = document.getElementById('bShape'), bP = document.getElementById('bPaths');
+    const look = shape => { mesh.material = shape ? matShape : matColour; bS.setAttribute('aria-pressed', shape); bC.setAttribute('aria-pressed', !shape); };
+    bC.addEventListener('click', () => look(false)); bS.addEventListener('click', () => look(true));
+    bP.addEventListener('click', () => { pathGroup.visible = !pathGroup.visible; bP.setAttribute('aria-pressed', pathGroup.visible); });
+    document.getElementById('bReset').addEventListener('click', () => { controls.reset(); home(); });
+  }
+}
+</script>
+</body>
+</html>
