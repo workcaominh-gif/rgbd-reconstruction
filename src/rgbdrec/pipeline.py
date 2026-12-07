@@ -33,6 +33,9 @@ class Config:
     max_depth: float = 4.0
     fuse_color: bool = True
     smooth: bool = True
+    init: str = "prev"                        # initial ICP guess: "prev" = previous pose, "velocity" = constant velocity
+    max_step_trans: float = 0.15              # a tracked motion larger than this (m) or ...
+    max_step_rot_deg: float = 15.0            # ... this (deg) between consecutive frames counts as a tracking failure
     icp: ICPConfig = field(default_factory=ICPConfig)
 
 
@@ -97,6 +100,14 @@ def _model_pyramid(volume: TSDFVolume, K, T: np.ndarray, levels: int, far: float
     return out
 
 
+def _sane_step(T_prev: np.ndarray, T_new: np.ndarray, cfg: Config) -> bool:
+    d = se3.inv(T_prev) @ T_new
+    if not np.all(np.isfinite(d)):
+        return False
+    ang = np.degrees(np.arccos(np.clip((np.trace(d[:3, :3]) - 1) / 2, -1, 1)))
+    return bool(np.linalg.norm(d[:3, 3]) <= cfg.max_step_trans and ang <= cfg.max_step_rot_deg)
+
+
 def run(seq: Sequence, cfg: Config, device: torch.device, log_every: int = 50, on_frame=None):
     """Returns (timestamps [N], poses [N,4,4], volume, stats)."""
     volume = make_volume(cfg, device)
@@ -109,6 +120,7 @@ def run(seq: Sequence, cfg: Config, device: torch.device, log_every: int = 50, o
     t0 = time.time()
     use_rgb = cfg.icp.w_rgb > 0
     for i in range(len(seq)):
+        fuse = True
         depth = seq.depth(i)
         color = seq.color(i) if (cfg.fuse_color or use_rgb) else None
         cur = frame_pyramid(depth, K, cfg.levels, device, cfg.max_depth, cfg.smooth)
@@ -123,21 +135,28 @@ def run(seq: Sequence, cfg: Config, device: torch.device, log_every: int = 50, o
                 ref = prev_world
             if use_rgb:
                 ref = [{**r, **g} for r, g in zip(ref, prev_gray)]
-            T_new, info = track(cur, ref, T_prev, velocity @ T_prev, cfg.icp)
-            if not info["ok"]:                 # retry from the previous pose, then fall back to constant velocity
+            guess = velocity @ T_prev if cfg.init == "velocity" else T_prev
+            T_new, info = track(cur, ref, T_prev, guess, cfg.icp)
+            if not info["ok"] and cfg.init == "velocity":      # retry from the previous pose
                 T_new, info = track(cur, ref, T_prev, T_prev, cfg.icp)
-                if not info["ok"]:
-                    T_new = velocity @ T_prev
-                    lost += 1
-            velocity = T_new @ se3.inv(T_prev)
-            T = T_new
+            if info["ok"] and not _sane_step(T_prev, T_new, cfg):
+                info["ok"] = False
+            if info["ok"]:
+                velocity = T_new @ se3.inv(T_prev)
+                T = T_new
+            else:                              # keep the previous pose, never extrapolate, do not fuse this frame
+                lost += 1
+                velocity = np.eye(4)
+                T = T_prev.copy()
+                fuse = False
         poses.append(T.copy())
         times.append(seq.timestamp(i))
         d_t = torch.from_numpy(depth).to(device)
         c_t = torch.from_numpy(color.astype(np.float32)).to(device) if (cfg.fuse_color and color is not None) else None
-        volume.integrate(d_t, K, torch.from_numpy(T).float(), c_t, far=cfg.max_depth)
-        prev_world = _to_world(cur, T) if cfg.mode == "f2f" else None
-        prev_gray = gray
+        if fuse:
+            volume.integrate(d_t, K, torch.from_numpy(T).float(), c_t, far=cfg.max_depth)
+            prev_world = _to_world(cur, T) if cfg.mode == "f2f" else None
+            prev_gray = gray
         if on_frame is not None:
             on_frame(i, T, volume)
         if log_every and (i + 1) % log_every == 0:

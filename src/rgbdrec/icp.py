@@ -103,8 +103,8 @@ def track(cur: list[dict], ref: list[dict], T_ref: np.ndarray, T_init: np.ndarra
                 wi = torch.where(r_i.abs() > 0.1, 0.1 / r_i.abs().clamp(min=1e-9), torch.ones_like(r_i)) * cfg.w_rgb ** 2
                 A = A + (Ji * wi.unsqueeze(-1)).T @ Ji
                 b = b - (Ji * wi.unsqueeze(-1)).T @ r_i
-            A64 = A.double().cpu().numpy() / scale
-            b64 = b.double().cpu().numpy() / scale
+            A64 = A.cpu().numpy().astype(np.float64) / scale
+            b64 = b.cpu().numpy().astype(np.float64) / scale
             try:
                 x = np.linalg.solve(A64 + 1e-9 * np.eye(6), b64)
             except np.linalg.LinAlgError:

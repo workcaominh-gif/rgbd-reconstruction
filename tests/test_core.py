@@ -86,7 +86,7 @@ def test_fusion_then_raycast_reproduces_the_depth_image():
 def _run(mode, n=30):
     seq = SyntheticSequence(n)
     cfg = Config(mode=mode, voxel=0.04, trunc=0.12, size=(6.4, 6.4, 6.4), centre=(0.0, 0.0, 1.0), max_depth=6.0, fuse_color=False,
-                 smooth=False, icp=ICPConfig(min_inliers=200))
+                 smooth=False, init="velocity", icp=ICPConfig(min_inliers=200))   # smooth synthetic motion: constant velocity is a good guess
     times, poses, vol, stats = run(seq, cfg, CPU, log_every=0)
     return seq, ate(times, poses[:, :3, 3], seq.gt), stats, poses
 
@@ -113,3 +113,31 @@ def test_surface_error_of_sampled_mesh_is_zero_and_grows_with_offset():
     pts = sample_mesh(verts, faces, 2_000, seed=1)
     assert surface_error(pts, gt)["mean"] < 0.005
     assert abs(surface_error(pts + [0, 0, 0.05], gt)["mean"] - 0.05) < 0.002
+
+
+class _WithBlankFrame(SyntheticSequence):
+    """Frame 5 has no depth at all (sensor dropout)."""
+    def depth(self, i):
+        d = super().depth(i)
+        return np.zeros_like(d) if i == 5 else d
+
+
+def test_blank_depth_frame_keeps_previous_pose_is_counted_lost_and_not_fused():
+    for mode in ("f2m", "f2f"):
+        seq = _WithBlankFrame(30)
+        cfg = Config(mode=mode, voxel=0.04, trunc=0.12, size=(6.4, 6.4, 6.4), centre=(0.0, 0.0, 1.0), max_depth=6.0,
+                     fuse_color=False, smooth=False, init="velocity", icp=ICPConfig(min_inliers=200))
+        times, poses, vol, stats = run(seq, cfg, CPU, log_every=0)
+        assert stats["lost"] == 1, (mode, stats["lost"])
+        assert np.all(np.isfinite(poses))
+        assert np.allclose(poses[5], poses[4])                              # held, not extrapolated
+        assert ate(times, poses[:, :3, 3], seq.gt)["rmse"] < 0.02           # tracking recovers on frame 6
+
+
+def test_implausibly_large_step_is_rejected():
+    from rgbdrec.pipeline import _sane_step
+    cfg = Config()
+    assert _sane_step(np.eye(4), se3.exp(np.array([0, 0, 0, 0.05, 0, 0])), cfg)
+    assert not _sane_step(np.eye(4), se3.exp(np.array([0, 0, 0, 0.5, 0, 0])), cfg)
+    assert not _sane_step(np.eye(4), se3.exp(np.array([0, 0.4, 0, 0, 0, 0])), cfg)
+    assert not _sane_step(np.eye(4), np.full((4, 4), np.nan), cfg)

@@ -37,6 +37,7 @@ def main() -> None:
     ap.add_argument("--huber", type=float, default=0.0)
     ap.add_argument("--dist_thresh", type=float, default=0.10)
     ap.add_argument("--iterations", type=int, nargs=3, default=[10, 5, 4])
+    ap.add_argument("--init", default="prev", choices=["prev", "velocity"], help="initial ICP guess: previous pose (default) or constant velocity")
     ap.add_argument("--stride", type=int, default=1)
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--device", default="auto")
@@ -46,7 +47,7 @@ def main() -> None:
 
     seq = Sequence(args.root, PRESETS[args.preset], stride=args.stride, limit=args.limit)
     cfg = Config(mode=args.mode, voxel=args.voxel, trunc=args.trunc, size=tuple(args.size), centre=tuple(args.centre),
-                 max_depth=args.max_depth, fuse_color=args.mesh,
+                 max_depth=args.max_depth, init=args.init, fuse_color=args.mesh,
                  icp=ICPConfig(iterations=tuple(args.iterations), dist_thresh=args.dist_thresh, huber=args.huber, w_rgb=args.w_rgb))
     device = pick_device(args.device)
     print(f"{len(seq)} frames, mode {args.mode}, w_rgb {args.w_rgb}, voxel {args.voxel} m, device {device}", flush=True)
