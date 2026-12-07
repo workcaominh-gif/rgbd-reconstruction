@@ -1,0 +1,4 @@
+60 frames, mode f2m, w_rgb 0.0, voxel 0.02 m, device mps
+  frame 50/60  1.6 fps  lost 0
+ATE RMSE 2.31 cm (mean 2.09, max 4.07, 60 poses)  RPE/1s 6.34 cm, 3.22 deg  lost 0  1.6 fps
+mesh: 33577 vertices, 61342 faces

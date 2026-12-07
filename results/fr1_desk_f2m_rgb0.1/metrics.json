@@ -1,0 +1,51 @@
+{
+ "sequence": "rgbd_dataset_freiburg1_desk",
+ "config": {
+  "root": "DATA/rgbd_dataset_freiburg1_desk",
+  "preset": "tum",
+  "mode": "f2m",
+  "w_rgb": 0.1,
+  "voxel": 0.02,
+  "trunc": 0.06,
+  "size": [
+   7.68,
+   5.12,
+   7.68
+  ],
+  "centre": [
+   0.0,
+   0.0,
+   1.5
+  ],
+  "max_depth": 4.0,
+  "huber": 0.0,
+  "dist_thresh": 0.1,
+  "iterations": [
+   10,
+   5,
+   4
+  ],
+  "init": "prev",
+  "stride": 1,
+  "limit": 0,
+  "device": "auto",
+  "mesh": false,
+  "out": "results/fr1_desk_f2m_rgb0.1"
+ },
+ "frames": 573,
+ "lost": 118,
+ "seconds": 800.2745151519775,
+ "fps": 0.7160043066076501,
+ "ate": {
+  "rmse": 0.700003936415144,
+  "mean": 0.6621586746949906,
+  "median": 0.5916274177304369,
+  "max": 1.1131641201590075,
+  "pairs": 572
+ },
+ "rpe_1s": {
+  "trans_rmse": 0.29166991157526606,
+  "rot_rmse_deg": 12.24643441242001,
+  "pairs": 534
+ }
+}

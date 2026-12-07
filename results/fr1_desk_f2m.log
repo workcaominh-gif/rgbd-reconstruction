@@ -1,0 +1,13 @@
+573 frames, mode f2m, w_rgb 0.0, voxel 0.02 m, device mps
+  frame 50/573  1.9 fps  lost 0
+  frame 100/573  1.8 fps  lost 0
+  frame 150/573  1.7 fps  lost 0
+  frame 200/573  1.7 fps  lost 0
+  frame 250/573  1.6 fps  lost 0
+  frame 300/573  1.6 fps  lost 0
+  frame 350/573  1.6 fps  lost 0
+  frame 400/573  1.5 fps  lost 0
+  frame 450/573  1.5 fps  lost 0
+  frame 500/573  1.5 fps  lost 0
+  frame 550/573  1.4 fps  lost 0
+ATE RMSE 6.10 cm (mean 4.76, max 21.81, 572 poses)  RPE/1s 6.43 cm, 4.55 deg  lost 0  1.4 fps

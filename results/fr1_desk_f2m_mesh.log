@@ -1,0 +1,14 @@
+573 frames, mode f2m, w_rgb 0.0, voxel 0.02 m, device cpu
+  frame 50/573  1.6 fps  lost 0
+  frame 100/573  1.6 fps  lost 0
+  frame 150/573  1.6 fps  lost 0
+  frame 200/573  1.6 fps  lost 0
+  frame 250/573  1.6 fps  lost 0
+  frame 300/573  1.6 fps  lost 0
+  frame 350/573  1.6 fps  lost 0
+  frame 400/573  1.5 fps  lost 0
+  frame 450/573  1.5 fps  lost 0
+  frame 500/573  1.5 fps  lost 0
+  frame 550/573  1.5 fps  lost 0
+ATE RMSE 6.09 cm (mean 4.73, max 21.99, 572 poses)  RPE/1s 6.47 cm, 4.60 deg  lost 0  1.5 fps
+mesh: 94650 vertices, 177563 faces

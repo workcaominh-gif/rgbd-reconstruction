@@ -157,6 +157,8 @@ def run(seq: Sequence, cfg: Config, device: torch.device, log_every: int = 50, o
             volume.integrate(d_t, K, torch.from_numpy(T).float(), c_t, far=cfg.max_depth)
             prev_world = _to_world(cur, T) if cfg.mode == "f2f" else None
             prev_gray = gray
+        if device.type == "mps":              # the MPS allocator caches per-frame tensors; release them each frame
+            torch.mps.empty_cache()
         if on_frame is not None:
             on_frame(i, T, volume)
         if log_every and (i + 1) % log_every == 0:
